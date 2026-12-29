@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>AXIL Pocket Run — Make Your Pocket Sing &amp; Grow</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,-apple-system,sans-serif;background:#07140d;color:#eafff2;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:12px}
+h1{font-size:clamp(22px,5vw,36px);letter-spacing:.5px}h1 span{color:#3ddc84}.tag{color:#b7e4c7;font-size:14px;margin:4px 0 10px;text-align:center}
+#wrap{position:relative;width:min(960px,100%)}canvas{width:100%;display:block;border-radius:16px;border:2px solid #1b4332;background:#0b2417;touch-action:none}
+.bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0}.bar button{background:#14532d;color:#eafff2;border:1px solid #3ddc84;border-radius:999px;padding:8px 16px;font-size:15px;cursor:pointer}.bar button:active{background:#3ddc84;color:#07140d}
+.hud{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;font-size:15px;margin-top:6px}.hud b{color:#ffd166}
+#overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(4,20,12,.72);border-radius:16px;text-align:center;padding:16px}
+#overlay h2{font-size:clamp(24px,6vw,42px);margin-bottom:8px}#overlay p{max-width:520px;line-height:1.5;color:#d8f3dc}
+#overlay button{margin-top:16px;background:#3ddc84;color:#07140d;border:0;border-radius:999px;padding:12px 30px;font-size:18px;font-weight:700;cursor:pointer}
+a.credit{color:#95d5b2;text-decoration:none;font-size:13px;margin-top:10px}a.credit:hover{text-decoration:underline}
+.lang{position:absolute;top:10px;right:10px;z-index:3}.lang button{background:rgba(7,20,13,.8);color:#eafff2;border:1px solid #3ddc84;border-radius:8px;padding:4px 10px;cursor:pointer}
+</style></head><body>
+<h1>AXIL <span>Pocket Run</span> 🎄</h1>
+<p class="tag" id="tagline">Make Your Pocket Sing &amp; Grow · #Pocketearn · Merry Axil-mas!</p>
+<div id="wrap">
+<div class="lang"><button id="langBtn">EN</button></div>
+<canvas id="game" width="960" height="420"></canvas>
+<div id="overlay"><h2 id="ovTitle">AXIL Pocket Run</h2><p id="ovText"></p><button id="startBtn">▶</button></div>
+</div>
+<div class="hud"><span>🏆 <span data-i="score">Skor</span>: <b id="score">0</b></span><span>🪙 Yield: <b id="coins">0</b></span><span>📈 APY: <b id="apy">8%</b></span><span>❤️ <b id="lives">3</b></span><span>⭐ <span data-i="best">Terbaik</span>: <b id="best">0</b></span></div>
+<div class="bar"><button id="jumpBtn">⬆ <span data-i="jump">Lompat</span></button><button id="duckBtn">⬇ <span data-i="duck">Menunduk</span></button></div>
+<p class="tag" id="hint"></p>
+<a class="credit" id="credit" href="https://x.com/0xNitaRose" target="_blank" rel="noopener">Dibuat oleh @0xNitaRose</a>
+<script>
+"use strict";
+const T={
+ id:{score:"Skor",best:"Terbaik",jump:"Lompat",duck:"Menunduk",start:"▶ Mulai Lari",again:"↻ Lari Lagi",
+  intro:"Kamu kurator risiko DeFi AXIL! Lari melewati vault RWA, kumpulkan koin yield & orb APY (8–15%), hindari batu risiko & jebakan likuidasi, dan kalahkan Boss Bear Market dengan melompatinya. Ketuk layar / Spasi = lompat, tombol bawah / ↓ = menunduk.",
+  over:"Game Over! Kantongmu tetap bernyanyi 🎶",boss:"⚠️ BOSS: BEAR MARKET!",hint:"Spasi/↑/ketuk = lompat · ↓ = menunduk · Kumpulkan orb APY untuk bonus skor",credit:"Dibuat oleh @0xNitaRose"},
+ en:{score:"Score",best:"Best",jump:"Jump",duck:"Duck",start:"▶ Start Running",again:"↻ Run Again",
+  intro:"You are AXIL's DeFi risk curator! Dash past RWA vaults, collect yield coins & APY orbs (8–15%), dodge risk rocks & liquidation traps, and leap over the Bear Market Boss. Tap / Space = jump, down button / ↓ = duck.",
+  over:"Game Over! Your pocket still sings 🎶",boss:"⚠️ BOSS: BEAR MARKET!",hint:"Space/↑/tap = jump · ↓ = duck · Grab APY orbs for score bonuses",credit:"Made by @0xNitaRose"}};
+let lang=localStorage.getItem("axilRunLang")||"id";
+const cv=document.getElementById("game"),ctx=cv.getContext("2d"),W=960,H=420,GROUND=352;
+const $=id=>document.getElementById(id);
+let state="menu",frame=0,score=0,coins=0,lives=3,speed=6,spawnT=0,bossT=0,boss=null,invuln=0,shake=0;
+let best=+localStorage.getItem("axilPocketRunBest")||0;
+const player={x:110,y:GROUND-56,w:44,h:56,vy:0,duck:false,onGround:true};
+let obstacles=[],pickups=[],particles=[],snow=[];
+for(let i=0;i<90;i++)snow.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.4,s:.4+Math.random()});
+const OBS=[{e:"🪨",n:"Risk Rock"},{e:"📉",n:"Liquidation"},{e:"🧊",n:"Frozen Vault"},{e:"🌋",n:"Volatility"}];
+function applyLang(){const t=T[lang];document.querySelectorAll("[data-i]").forEach(el=>el.textContent=t[el.dataset.i]);
+ $("hint").textContent=t.hint;$("credit").textContent=t.credit;$("langBtn").textContent=lang==="id"?"EN":"ID";
+ $("ovText").textContent=t.intro;$("startBtn").textContent=state==="over"?t.again:t.start;
+ if(state==="over")$("ovTitle").textContent=t.over;localStorage.setItem("axilRunLang",lang);}
+$("langBtn").onclick=()=>{lang=lang==="id"?"en":"id";applyLang();};
+function reset(){score=0;coins=0;lives=3;speed=6;frame=0;spawnT=40;bossT=60*22;boss=null;invuln=0;
+ obstacles=[];pickups=[];particles=[];player.y=GROUND-player.h;player.vy=0;player.duck=false;player.onGround=true;updateHud();}
+function updateHud(){$("score").textContent=Math.floor(score);$("coins").textContent=coins;
+ $("apy").textContent=(8+Math.min(7,Math.floor(coins/5)))+"%";$("lives").textContent="❤️".repeat(Math.max(0,lives))||"0";$("best").textContent=best;}
+function start(){reset();state="play";$("overlay").style.display="none";}
+$("startBtn").onclick=start;
+function jump(){if(state!=="play")return;if(player.onGround){player.vy=-15.5;player.onGround=false;player.duck=false;burst(player.x+22,player.y+56,"#95d5b2",8);}}
+function setDuck(d){if(state==="play")player.duck=d&&player.onGround;}
+$("jumpBtn").addEventListener("pointerdown",e=>{e.preventDefault();jump();});
+$("duckBtn").addEventListener("pointerdown",e=>{e.preventDefault();setDuck(true);});
+addEventListener("pointerup",()=>setDuck(false));
+cv.addEventListener("pointerdown",e=>{e.preventDefault();if(state==="play")jump();});
+addEventListener("keydown",e=>{if(["Space","ArrowUp","ArrowDown"].includes(e.code))e.preventDefault();
+ if(e.code==="Space"||e.code==="ArrowUp"){if(state!=="play")start();else jump();}
+ if(e.code==="ArrowDown")setDuck(true);});
+addEventListener("keyup",e=>{if(e.code==="ArrowDown")setDuck(false);});
+function burst(x,y,c,n){for(let i=0;i<n;i++)particles.push({x,y,vx:(Math.random()-.5)*5,vy:-Math.random()*4,l:26,c});}
+function spawn(){const r=Math.random();
+ if(r<.55){const o=OBS[Math.floor(Math.random()*OBS.length)];const tall=Math.random()<.35;
+  obstacles.push({x:W+40,y:tall?GROUND-86:GROUND-46,w:42,h:tall?86:46,e:o.e,fly:false});}
+ else if(r<.72){obstacles.push({x:W+40,y:GROUND-118,w:44,h:40,e:"🦇",fly:true});}
+ else{const orb=Math.random()<.3;const n=3+Math.floor(Math.random()*3);
+  for(let i=0;i<n;i++)pickups.push({x:W+40+i*46,y:GROUND-70-Math.sin(i/(n-1)*Math.PI)*70,r:15,orb:orb&&i===Math.floor(n/2)});}}
+function hit(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;}
+function hurt(){if(invuln>0)return;lives--;invuln=90;shake=10;burst(player.x+22,player.y+28,"#ff6b6b",16);updateHud();
+ if(lives<=0){state="over";if(Math.floor(score)>best){best=Math.floor(score);localStorage.setItem("axilPocketRunBest",best);}
+  $("ovTitle").textContent=T[lang].over;$("ovText").textContent=T[lang].intro;$("startBtn").textContent=T[lang].again;
+  $("overlay").style.display="flex";updateHud();}}
+function update(){frame++;
+ snow.forEach(s=>{s.y+=s.s;s.x-=speed*.25;if(s.y>H){s.y=-4;s.x=Math.random()*W;}if(s.x<0)s.x=W;});
+ if(state!=="play")return;
+ score+=speed*.09;speed=Math.min(13,6+frame/1400);if(invuln>0)invuln--;if(shake>0)shake--;
+ if(!player.onGround){player.vy+=.85;player.y+=player.vy;
+  if(player.y>=GROUND-player.h){player.y=GROUND-player.h;player.vy=0;player.onGround=true;}}
+ if(--spawnT<=0){spawn();spawnT=Math.max(38,86-speed*4)+Math.random()*36;}
+ if(--bossT<=0&&!boss){boss={x:W+80,y:GROUND-150,w:96,h:150,hp:1};bossT=60*26;}
+ const pb={x:player.x+6,y:player.duck?player.y+24:player.y+4,w:32,h:player.duck?32:50};
+ obstacles.forEach(o=>{o.x-=speed+(o.fly?2.4:0);if(o.fly)o.y+=Math.sin(frame/9)*1.4;
+  if(hit(pb,o)){o.dead=true;hurt();}});
+ obstacles=obstacles.filter(o=>!o.dead&&o.x>-70);
+ pickups.forEach(p=>{p.x-=speed;const dx=p.x-(player.x+22),dy=p.y-(player.y+28);
+  if(dx*dx+dy*dy<1600){p.dead=true;coins++;score+=p.orb?120:25;burst(p.x,p.y,p.orb?"#ffd166":"#3ddc84",10);updateHud();}});
+ pickups=pickups.filter(p=>!p.dead&&p.x>-40);
+ if(boss){boss.x-=speed*.82;
+  if(hit(pb,boss)){if(player.vy>2&&player.y+56<boss.y+70){boss=null;score+=500;coins+=5;burst(player.x+40,player.y,"#ffd166",26);player.vy=-12;updateHud();}
+   else{hurt();boss.x-=60;}}
+  else if(boss&&boss.x<-130)boss=null;}
+ particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.18;p.l--;});
+ particles=particles.filter(p=>p.l>0);
+ if(frame%6===0)updateHud();}
+function draw(){ctx.save();if(shake)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#0a2e1c");g.addColorStop(.7,"#0b2417");g.addColorStop(1,"#123524");
+ ctx.fillStyle=g;ctx.fillRect(-12,-12,W+24,H+24);
+ ctx.font="34px serif";ctx.fillText("🌕",862,52);
+ // skyline vaults + trees (parallax)
+ for(let i=0;i<7;i++){const x=((i*180-(frame*(state==="play"?speed*.3:0))%180)+W)%(W+180)-90;
+  ctx.fillStyle=i%2?"#14532d":"#1b4332";ctx.fillRect(x,GROUND-120-(i%3)*26,86,120+(i%3)*26);
+  ctx.fillStyle="#ffd166";for(let r=0;r<4;r++)for(let c=0;c<3;c++)if((i+r+c)%2)ctx.fillRect(x+12+c*24,GROUND-104-(i%3)*26+r*24,10,12);
+  ctx.font="30px serif";ctx.fillText(i%2?"🎄":"🏦",x+26,GROUND-128-(i%3)*26);}
+ ctx.fillStyle="#e9fff2";ctx.fillRect(-12,GROUND,W+24,4);
+ ctx.fillStyle="#1b4332";ctx.fillRect(-12,GROUND+4,W+24,H-GROUND);
+ ctx.fillStyle="#2d6a4f";for(let i=0;i<16;i++){const x=((i*72-(frame*(state==="play"?speed:0))%72)+W)%(W+72)-36;ctx.fillRect(x,GROUND+16,38,5);}
+ ctx.font="15px system-ui";ctx.fillStyle="#95d5b2";ctx.fillText("AXIL RWA VAULT · APY 8–15% · #Pocketearn",18,28);
+ // pickups
+ pickups.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fillStyle=p.orb?"#ffd166":"#f4c542";ctx.fill();
+  ctx.strokeStyle="#b8860b";ctx.stroke();ctx.font="bold 13px system-ui";ctx.fillStyle="#5c4300";ctx.textAlign="center";
+  ctx.fillText(p.orb?"%":"A",p.x,p.y+5);ctx.textAlign="left";});
+ // obstacles
+ obstacles.forEach(o=>{ctx.font=(o.h>60?56:42)+"px serif";ctx.fillText(o.e,o.x-4,o.y+o.h-4);});
+ // boss
+ if(boss){ctx.font="128px serif";ctx.fillText("🐻",boss.x-16,boss.y+128);
+  ctx.font="bold 17px system-ui";ctx.fillStyle="#ff6b6b";ctx.fillText(T[lang].boss,Math.max(14,boss.x-30),boss.y-14);}
+ // player: pocket character with santa hat
+ const bob=player.onGround&&state==="play"?Math.abs(Math.sin(frame/5))*4:0;
+ const py=player.y-bob,ph=player.duck?34:56;
+ ctx.fillStyle=invuln>0&&frame%6<3?"rgba(61,220,132,.35)":"#3ddc84";
+ ctx.beginPath();ctx.roundRect(player.x,py+(player.duck?22:0),44,ph,14);ctx.fill();
+ ctx.font="26px serif";ctx.fillText("👛",player.x+8,py+(player.duck?48:36));
+ if(!player.duck){ctx.font="24px serif";ctx.fillText("🎅",player.x+8,py+2);}
+ ctx.font="18px serif";ctx.fillText("👟",player.x+(frame%12<6?2:20),GROUND+2);
+ particles.forEach(p=>{ctx.globalAlpha=p.l/26;ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,5,5);ctx.globalAlpha=1;});
+ ctx.fillStyle="rgba(255,255,255,.9)";snow.forEach(s=>{ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.fill();});
+ ctx.restore();}
+function loop(){update();draw();requestAnimationFrame(loop);}
+applyLang();updateHud();loop();
+// exposed for headless logic tests
+window.__axilRun={get state(){return state},start,jump,spawn,hurt,
+ get score(){return score},get lives(){return lives},get obstacles(){return obstacles},update};
+</script></body></html>
