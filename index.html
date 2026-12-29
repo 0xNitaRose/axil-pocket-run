@@ -32,17 +32,19 @@ a.credit{color:#ffb3c8;text-decoration:none;font-family:system-ui;font-size:13px
 'use strict';
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 const W=960,H=540,GROUND=452;
+const IMG={};let assetsReady=false,assetsLoaded=0;
+[['hero','assets/hero.png'],['boss','assets/boss.png'],['bg','assets/bg.jpg']].forEach(([k,src])=>{const im=new Image();IMG[k]={im,ok:false};im.onload=()=>{IMG[k].ok=true;if(++assetsLoaded>=3){assetsReady=true;applyLang()}};im.onerror=()=>{if(++assetsLoaded>=3){assetsReady=true;applyLang()}};im.src=src});
 let lang=localStorage.getItem('axilLang')||'id';
 const T={
-id:{tag:'Make Your Pocket Sing & Grow · #Pocketearn · Merry Axil-mas 🎄',title:'AXIL POCKET RUN',text:'Lari di yard vault saat sunset! Lompat (tap kiri/Space), menunduk (↓), TEMBAK boss (tap kanan/X). Kumpulkan koin yield & orb APY, ambil upgrade shield/magnet/double yield, hindari laser & zona api boss!',start:'▶ MULAI',again:'↻ MAIN LAGI',over:'GAME OVER',score:'Skor',coins:'Koin',lives:'Nyawa',best:'Terbaik',combo:'Combo',board:'🏆 TOP 3 VERIFIED SCORES — split the prize pool',you:'KAMU',credit:'Dibuat oleh @0xNitaRose',jump:'⬆ LOMPAT',duck:'⬇ TUNDUK',fire:'🔥 TEMBAK'},
-en:{tag:'Make Your Pocket Sing & Grow · #Pocketearn · Merry Axil-mas 🎄',title:'AXIL POCKET RUN',text:'Run the vault yard at sunset! Jump (tap left/Space), duck (↓), SHOOT bosses (tap right/X). Collect yield coins & APY orbs, grab shield/magnet/double-yield upgrades, dodge boss lasers & fire zones!',start:'▶ START',again:'↻ PLAY AGAIN',over:'GAME OVER',score:'Score',coins:'Coins',lives:'Lives',best:'Best',combo:'Combo',board:'🏆 TOP 3 VERIFIED SCORES — split the prize pool',you:'YOU',credit:'Made by @0xNitaRose',jump:'⬆ JUMP',duck:'⬇ DUCK',fire:'🔥 FIRE'}};
+id:{tag:'Make Your Pocket Sing & Grow · #Pocketearn · Merry Axil-mas 🎄',title:'AXIL POCKET RUN',text:'Lari di yard vault saat sunset! Lompat (tap kiri/Space), menunduk (↓), TEMBAK boss (tap kanan/X). Kumpulkan koin yield & orb APY, ambil upgrade shield/magnet/double yield, hindari laser & zona api boss!',start:'▶ MULAI',again:'↻ MAIN LAGI',over:'GAME OVER',score:'Skor',coins:'Koin',lives:'Nyawa',best:'Terbaik',combo:'Combo',board:'🏆 TOP 3 VERIFIED SCORES — split the prize pool',you:'KAMU',credit:'Dibuat oleh @0xNitaRose',loading:'⏳ Memuat gambar…',jump:'⬆ LOMPAT',duck:'⬇ TUNDUK',fire:'🔥 TEMBAK'},
+en:{tag:'Make Your Pocket Sing & Grow · #Pocketearn · Merry Axil-mas 🎄',title:'AXIL POCKET RUN',text:'Run the vault yard at sunset! Jump (tap left/Space), duck (↓), SHOOT bosses (tap right/X). Collect yield coins & APY orbs, grab shield/magnet/double-yield upgrades, dodge boss lasers & fire zones!',start:'▶ START',again:'↻ PLAY AGAIN',over:'GAME OVER',score:'Score',coins:'Coins',lives:'Lives',best:'Best',combo:'Combo',board:'🏆 TOP 3 VERIFIED SCORES — split the prize pool',you:'YOU',credit:'Made by @0xNitaRose',loading:'⏳ Loading artwork…',jump:'⬆ JUMP',duck:'⬇ DUCK',fire:'🔥 FIRE'}};
 const $=id=>document.getElementById(id);
 let state='menu',frame=0,score=0,coins=0,lives=3,speed=6,shake=0,combo=1,comboT=0,apy=8;
 let best=+(localStorage.getItem('axilBest')||0);
 let player,obs,coinArr,bullets,parts,pickups,fires,boss,bossTimer,bossIdx,spawnT,coinT,pickT,shield,magnet,doubleY,invuln,muzzle;
 const BOSSES=[{name:'/// RISK CRANE',sub:'CABLE CUT',col:'#ffd21f'},{name:'/// LIQUIDATION KING',sub:'MARGIN CALL',col:'#ff5d5d'},{name:'/// VOLATILITY FORGE',sub:'HEAT WAVE',col:'#2ee6c8'}];
 function reset(){player={x:150,y:GROUND-64,w:52,h:64,vy:0,duck:false,ground:true};obs=[];coinArr=[];bullets=[];parts=[];pickups=[];fires=[];boss=null;bossTimer=60*18;bossIdx=0;spawnT=50;coinT=30;pickT=60*9;shield=0;magnet=0;doubleY=0;invuln=0;muzzle=0;score=0;coins=0;lives=3;speed=6;combo=1;comboT=0;apy=8;frame=0}
-function applyLang(){const t=T[lang];$('tagline').textContent=t.tag;$('credit').textContent=t.credit;$('langBtn').textContent=lang==='id'?'EN':'ID';$('jumpBtn').textContent=t.jump;$('duckBtn').textContent=t.duck;$('fireBtn').textContent=t.fire;if(state==='menu'){$('ovTitle').textContent=t.title;$('ovText').textContent=t.text;$('startBtn').textContent=t.start}hud()}
+function applyLang(){const t=T[lang];$('tagline').textContent=t.tag;$('credit').textContent=t.credit;$('langBtn').textContent=lang==='id'?'EN':'ID';$('jumpBtn').textContent=t.jump;$('duckBtn').textContent=t.duck;$('fireBtn').textContent=t.fire;if(state==='menu'){$('ovTitle').textContent=t.title;$('ovText').textContent=t.text;$('startBtn').textContent=assetsReady?t.start:t.loading;$('startBtn').disabled=!assetsReady}hud()}
 function hud(){const t=T[lang];$('hud').innerHTML=`<span>${t.score} <b>${Math.floor(score)}</b></span><span>🪙 ${t.coins} <b>${coins}</b></span><span>❤️ ${t.lives} <b>${lives}</b></span><span>📈 APY <b>${apy.toFixed(1)}%</b></span><span>🔥 ${t.combo} <b>x${combo}</b></span><span>🏆 ${t.best} <b>${best}</b></span>${shield>0?'<span>🛡️</span>':''}${magnet>0?'<span>🧲</span>':''}${doubleY>0?'<span>✨x2</span>':''}`}
 function jump(){if(state!=='play')return;if(player.ground){player.vy=-16.5;player.ground=false;burst(player.x+26,GROUND,6,'#c9a86a')}}
 function shoot(){if(state!=='play')return;bullets.push({x:player.x+56,y:player.y+26,vx:15});muzzle=4}
@@ -97,7 +99,16 @@ function hazard(x,y,w,h){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip()
 let smoke=[];function drawSmoke(){if(frame%7===0&&smoke.length<60)smoke.push({x:120+Math.random()*700,y:150+Math.random()*60,r:8+Math.random()*14,life:130});smoke.forEach(q=>{q.y-=0.55;q.x-=0.7;q.r+=0.16;q.life--});smoke=smoke.filter(q=>q.life>0);smoke.forEach(q=>{ctx.save();ctx.globalAlpha=Math.min(.32,q.life/300);ctx.fillStyle='#3a2438';ctx.beginPath();ctx.arc(q.x,q.y,q.r,0,7);ctx.arc(q.x+q.r*.6,q.y+4,q.r*.7,0,7);ctx.fill();ctx.restore()})}
 
 function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
-function drawBG(){const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1c0b2e');g.addColorStop(.38,'#5c1a3e');g.addColorStop(.62,'#b83a3a');g.addColorStop(.82,'#f07f2e');g.addColorStop(1,'#ffc53d');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+function drawPlatform(){const pg=ctx.createLinearGradient(0,GROUND,0,GROUND+38);pg.addColorStop(0,'#7a405c');pg.addColorStop(.22,'#552a42');pg.addColorStop(1,'#2c1424');ctx.fillStyle=pg;ctx.fillRect(0,GROUND,W,38);
+ctx.fillStyle='#ffd21f';ctx.fillRect(0,GROUND,W,4);hazard(0,GROUND+29,W,7);
+const ro=(frame*speed)%72;ctx.strokeStyle='rgba(0,0,0,.5)';ctx.lineWidth=3;
+for(let x=-ro;x<W;x+=72){ctx.beginPath();ctx.moveTo(x,GROUND+4);ctx.lineTo(x,GROUND+29);ctx.stroke();ctx.fillStyle='#1c0d18';[[x+12,GROUND+13],[x+58,GROUND+13],[x+12,GROUND+23],[x+58,GROUND+23]].forEach(q=>{ctx.beginPath();ctx.arc(q[0],q[1],3.6,0,7);ctx.fill()})}}
+function drawBG(){if(IMG.bg&&IMG.bg.ok){const im=IMG.bg.im,scale=H/im.height,bw=im.width*scale,off=(frame*speed*0.35)%bw;
+ctx.drawImage(im,-off,0,bw,H);ctx.drawImage(im,bw-off,0,bw,H);if(bw-off<W)ctx.drawImage(im,2*bw-off,0,bw,H);
+ctx.fillStyle='rgba(30,8,30,.18)';ctx.fillRect(0,0,W,H);drawPlatform();
+for(let i=0;i<50;i++){const x=((i*53+frame*(0.8+(i%3)*0.5))%W+W)%W,y=(i*83+frame*(1.6+(i%4)*0.5))%GROUND;ctx.fillStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.arc(x+Math.sin(frame/24+i)*7,y,1.4+(i%3),0,7);ctx.fill()}
+return}
+const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1c0b2e');g.addColorStop(.38,'#5c1a3e');g.addColorStop(.62,'#b83a3a');g.addColorStop(.82,'#f07f2e');g.addColorStop(1,'#ffc53d');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
 // stars top
 ctx.fillStyle='rgba(255,255,255,.7)';for(let i=0;i<36;i++){ctx.globalAlpha=.25+.55*Math.abs(Math.sin(frame/40+i));ctx.fillRect((i*173)%W,(i*47)%110,2,2)}ctx.globalAlpha=1;
 // sun + glow
@@ -143,6 +154,16 @@ if(state==='play'&&speed>8.6){ctx.strokeStyle='rgba(255,255,255,.18)';ctx.lineWi
 for(let i=0;i<64;i++){const x=((i*53+frame*(0.8+(i%3)*0.5))%W+W)%W,y=(i*83+frame*(1.6+(i%4)*0.5))%GROUND;ctx.fillStyle='rgba(255,255,255,.9)';ctx.beginPath();ctx.arc(x+Math.sin(frame/24+i)*7,y,1.4+(i%3),0,7);ctx.fill()}}
 
 function drawPlayer(){const p=player;if(invuln>0&&frame%8<4)return;
+if(IMG.hero&&IMG.hero.ok){const run=p.ground&&!p.duck,bob=run?Math.abs(Math.sin(frame*0.42))*7:0;
+const sq=p.ground?(run?1+Math.sin(frame*0.84)*0.04:1):(p.vy<0?1.07:0.95);
+const dw=185,dh=dw*IMG.hero.im.height/IMG.hero.im.width,cx=p.x+26,feet=p.y+p.h-bob;
+ctx.fillStyle='rgba(0,0,0,.42)';ctx.beginPath();ctx.ellipse(cx,GROUND+8,52*(p.ground?1:0.6),9,0,0,7);ctx.fill();
+if(shield>0){glow(cx,feet-dh/2,86,'#2ee6c8',.45);ctx.strokeStyle='rgba(46,230,200,.9)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,feet-dh/2,78+Math.sin(frame/5)*4,0,7);ctx.stroke()}
+ctx.save();ctx.translate(cx,feet);ctx.rotate(p.ground?Math.sin(frame*0.42)*0.035:Math.max(-0.14,Math.min(0.2,p.vy*0.012)));ctx.scale(2-sq,sq);
+if(p.duck&&p.ground)ctx.scale(1.08,0.78);
+ctx.drawImage(IMG.hero.im,-dw/2,-dh,dw,dh);ctx.restore();
+if(muzzle>0)glow(p.x+118,p.y+24,38,'#ffe95e',.9);
+return}
 const run=p.ground&&!p.duck,ph=frame*0.42,bob=run?Math.abs(Math.sin(ph))*5:0;
 const sq=p.ground?(run?1+Math.sin(ph*2)*0.05:1):(p.vy<0?1.08:0.96);
 const x=p.x+26,y=p.y+p.h-bob; // feet anchor
@@ -196,6 +217,20 @@ const hpr=Math.max(0,b.hp/b.maxhp),hg=ctx.createLinearGradient(W/2-224,0,W/2+224
 if(hpr>0){ctx.beginPath();ctx.roundRect(W/2-224,18,448*hpr,16,8);ctx.fill()}
 ctx.font='900 14px Arial';ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText('BOSS HP',W/2,30);ctx.textAlign='left';
 const flash=b.flash>0;if(flash)b.flash--;
+if(IMG.boss&&IMG.boss.ok){const dw=430,dh=dw*IMG.boss.im.height/IMG.boss.im.width,cx=x+150,hover=Math.sin(b.t/18)*13,stomp=Math.max(0,Math.sin(b.t/46))*10;
+ctx.fillStyle='rgba(0,0,0,.4)';ctx.beginPath();ctx.ellipse(cx,GROUND+10,150,14,0,0,7);ctx.fill();
+glow(cx,y+150,230,'#ff8c1a',.35);
+ctx.save();ctx.translate(cx,y+318+hover+stomp);ctx.rotate(Math.sin(b.t/30)*0.02);
+try{ctx.filter=flash?'brightness(2.4) saturate(.3)':'none'}catch(e){}
+ctx.drawImage(IMG.boss.im,-dw/2,-dh,dw,dh);ctx.restore();try{ctx.filter='none'}catch(e){}
+if(hpr<0.35&&frame%5===0)parts.push({x:cx-90+Math.random()*180,y:y+30,vx:-1-Math.random()*2,vy:-2-Math.random()*2,life:44,col:'rgba(60,50,60,.9)',r:6+Math.random()*7});
+if(b.laser){const sx=cx,sy=y+190,tx=b.laser.tx;
+if(b.laser.phase==='warn'){ctx.strokeStyle='rgba(255,60,60,.8)';ctx.setLineDash([9,8]);ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(tx,GROUND);ctx.stroke();ctx.setLineDash([]);
+ctx.strokeStyle='#ff3b30';ctx.lineWidth=3;ctx.beginPath();ctx.arc(tx,GROUND-4,36+Math.sin(frame/3)*5,0,7);ctx.stroke()}
+else{glow(tx,GROUND-8,80,'#ff3b30',.9);ctx.lineCap='round';ctx.strokeStyle='rgba(255,59,48,.4)';ctx.lineWidth=26;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(tx,GROUND);ctx.stroke();
+ctx.strokeStyle='#ff3b30';ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(tx,GROUND);ctx.stroke();
+ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(tx,GROUND);ctx.stroke();burst(tx,GROUND-6,4,'#ffb347')}}
+return}
 // thruster flames
 [-8,268].forEach(off=>{const fx=x+off+37,fy=y+176,fl=26+Math.sin(frame/2.4+off)*9;glow(fx,fy+16,44,'#ff8c1a',.75);
 ctx.fillStyle='#ff8c1a';ctx.beginPath();ctx.moveTo(fx-15,fy);ctx.quadraticCurveTo(fx,fy+fl+22,fx+15,fy);ctx.fill();
